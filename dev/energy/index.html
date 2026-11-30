@@ -1409,6 +1409,30 @@ present. Omitting both settings leaves the pair potential unscreened.</p>
 <span class="w">        </span><span class="p p-Indicator">[</span><span class="nv">Na</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">Cl</span><span class="p p-Indicator">]:</span>
 <span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="kt">!Fanourgakis</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cutoff</span><span class="p">:</span><span class="w"> </span><span class="nv">50.0</span><span class="p p-Indicator">,</span><span class="nt"> debye_length</span><span class="p">:</span><span class="w"> </span><span class="nv">12.0</span><span class="p p-Indicator">}</span>
 </code></pre></div>
+<h4 id="self-energy">Self energy<a class="headerlink" href="#self-energy" title="Permanent link">&para;</a></h4>
+<p>A truncated scheme gives every charge an interaction with its own neutralising
+cloud,</p>
+<div class="arithmatex">\[u_\text{self} = c_1 \frac{z^2 \lambda_B}{r_c} RT,\]</div>
+<p>where <span class="arithmatex">\(\lambda_B\)</span> is the Bjerrum length and <span class="arithmatex">\(c_1\)</span> depends on the scheme.
+For <code>!Fanourgakis</code>, <span class="arithmatex">\(c_1 = -7/8\)</span>
+(<a href="https://doi.org/10.1063/1.3216520">Fanourgakis et al., 2009</a>). The pairwise
+<code>!Ewald</code> and a shifted <code>!ReactionField</code> also carry a self term; plain
+<code>!Coulomb</code> has none. At fixed charges <span class="arithmatex">\(u_\text{self}\)</span> is a constant, but it
+enters every move that changes <span class="arithmatex">\(\sum z^2\)</span>: grand-canonical insertion and
+deletion, titration, and molecule swaps. Omitting it at <span class="arithmatex">\(r_c = 80\)</span> Å biases the
+insertion of a 1:1 ion pair by about <span class="arithmatex">\(0.16\,RT\)</span> in water.</p>
+<p>Faunus adds the term automatically and reports it as <code>coulomb_self</code>. Each atom
+kind takes <span class="arithmatex">\(c_1\)</span> and <span class="arithmatex">\(r_c\)</span> from the scheme of its own pair, so a <code>replace</code>
+entry for <code>[Na, Na]</code> sets the self energy of Na. With salt screening, the term
+refers to the screened potential and becomes small; the Debye–Hückel self
+energy of the implicit salt is not included. The spline and nonbonded <code>cutoff</code>
+must reach the scheme's <code>cutoff</code>: a shorter range truncates the pair a second
+time, so Faunus stops with an error. Reciprocal-space <code>!Ewald</code> (below)
+supplies its own self energy, so its real-space part adds none here.</p>
+<p><strong>Splined potentials are shifted to zero at the cutoff by default
+(<code>shift_energy</code>). This turns <code>!Coulomb</code> into a truncated scheme, but its self
+energy stays zero. Use <code>!Fanourgakis</code> for grand-canonical and titration
+simulations.</strong></p>
 <hr />
 <h2 id="ewald-summation">Ewald Summation<a class="headerlink" href="#ewald-summation" title="Permanent link">&para;</a></h2>
 <p>The Ewald method splits long-range electrostatic (or Yukawa) interactions into
