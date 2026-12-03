@@ -11,7 +11,7 @@ use crate::ObserveContext;
 use crate::{Change, GroupChange};
 use anyhow::Context as _;
 use icotable::lookup::{Lookup3D, Lookup6D, TabulatedInteraction};
-use icotable::{f16, PointGroup, Table3DAdaptive, Table6DAdaptive, Table6DFlat, Vector3};
+use icotable::{f16, PointGroup, Table3DAdaptive, Table6DAdaptive, Table6DFlat, Twist, Vector3};
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -66,13 +66,19 @@ impl Table6D {
     }
 
     /// Identical molecules are exchange symmetric whatever the file says, so
-    /// [`Lookup6D::pair_energy`] combines both lookup orders.
+    /// [`Lookup6D::pair_energy`] combines both lookup orders. A table already
+    /// exchange symmetric keeps its point group: a HalfTurn table's
+    /// coordinates differ from the legacy twist's, so relabelling it would
+    /// read the wrong entries.
     fn mark_exchange(&mut self) {
         let metadata = match self {
             Self::Flat(t) => &mut t.metadata,
             Self::Adaptive(t) => &mut t.metadata,
         };
-        metadata.get_or_insert_with(Default::default).point_group = PointGroup::Exchange;
+        let point_group = &mut metadata.get_or_insert_with(Default::default).point_group;
+        if !point_group.is_exchange() {
+            *point_group = PointGroup::Exchange;
+        }
     }
 
     /// One-line summary for logging.
@@ -164,8 +170,10 @@ pub(crate) struct Entry {
     mol_id_b: usize,
     /// Shared via `Arc` so cloning (e.g. VirtualTranslate) is O(1).
     table: Arc<TableKind>,
-    /// User opted into one lookup order for a homo-dimer table.
+    /// User opted into one lookup order for a legacy homo-dimer table.
     single_lookup: bool,
+    /// Both lookup orders are combined, so their mismatch is worth tracking.
+    two_lookups: bool,
 }
 
 /// Tabulated molecule-molecule and molecule-atom energy term.
@@ -205,9 +213,10 @@ impl std::fmt::Debug for TabulatedEnergy {
 pub struct Tabulated6DEntryBuilder {
     pub molecules: [String; 2],
     pub file: PathBuf,
-    /// Skip the second (swapped) lookup for this homo-dimer table.
+    /// Skip the second (swapped) lookup for this legacy homo-dimer table.
     /// Halves per-pair cost at the expense of a small energy drift
-    /// from interpolation asymmetry.
+    /// from interpolation asymmetry. Ignored for HalfTurn tables, which
+    /// take one lookup anyway.
     #[serde(default)]
     pub single_lookup: bool,
 }
@@ -291,6 +300,7 @@ impl Tabulated6DBuilder {
                 warn_temperature_mismatch(&table, &eb.file, inv_thermal_energy);
                 let sym_info = match table.point_group() {
                     PointGroup::Exchange => ", exchange-symmetric",
+                    PointGroup::ExchangeHalfTurn => ", exchange-symmetric (half-turn)",
                     PointGroup::Asymmetric => "",
                 };
                 log::info!(
@@ -300,7 +310,16 @@ impl Tabulated6DBuilder {
                     table.summary(),
                     sym_info,
                 );
-                let single_lookup = eb.single_lookup && mol_id_a == mol_id_b;
+                // A HalfTurn table's pair energy is one lookup already.
+                let legacy_exchange =
+                    mol_id_a == mol_id_b && table.point_group().twist() == Twist::Legacy;
+                if eb.single_lookup && !legacy_exchange {
+                    log::info!(
+                        "  single_lookup ignored for ({}, {}): only legacy homo-dimer tables take two lookups",
+                        eb.molecules[0], eb.molecules[1],
+                    );
+                }
+                let single_lookup = eb.single_lookup && legacy_exchange;
                 if single_lookup {
                     log::info!(
                         "  Single-lookup enabled for ({}, {}): ~2x faster, small energy drift expected",
@@ -311,6 +330,7 @@ impl Tabulated6DBuilder {
                     mol_id_a,
                     mol_id_b,
                     single_lookup,
+                    two_lookups: legacy_exchange && !single_lookup,
                     table: Arc::new(table),
                 })
             })
@@ -345,6 +365,7 @@ impl Tabulated3DBuilder {
                     mol_id_a,
                     mol_id_b,
                     single_lookup: false,
+                    two_lookups: false,
                     table: Arc::new(table),
                 })
             })
@@ -461,7 +482,7 @@ impl TabulatedEnergy {
             return table.lookup(r, omega, &dir_a, &dir_b, Some(beta));
         }
         let pair = table.pair_energy(&oriented_sep, q_a, q_b, beta);
-        if entry.mol_id_a == entry.mol_id_b {
+        if entry.two_lookups {
             self.welford_update(pair.order_mismatch);
         }
         pair.energy
@@ -563,5 +584,44 @@ impl StatefulEnergy for TabulatedEnergy {
 
     fn discard_backup(&mut self) {
         self.cache.discard_backup();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icotable::{AdaptiveBuilder, TableMetadata};
+
+    fn table(point_group: PointGroup) -> Table6D {
+        let step = std::f64::consts::TAU / 4.0;
+        let mut builder = AdaptiveBuilder::new(5.0, 6.0, 1.0, step, 0, 0.0, 1.0);
+        for ri in 0..builder.n_r() {
+            let n = builder.current_n_vertices();
+            for oi in 0..builder.n_omega() {
+                builder.set_slab(ri, oi, &vec![0.5; n * n]);
+            }
+            builder.finish_r_slice(ri);
+        }
+        let mut t = builder.build();
+        t.metadata = Some(TableMetadata {
+            point_group,
+            ..Default::default()
+        });
+        Table6D::Adaptive(t)
+    }
+
+    /// HalfTurn tables store other coordinates than the legacy twist, so
+    /// marking a homo-dimer must not relabel them as legacy `Exchange`.
+    #[test]
+    fn mark_exchange_keeps_half_turn() {
+        for (from, to) in [
+            (PointGroup::Asymmetric, PointGroup::Exchange),
+            (PointGroup::Exchange, PointGroup::Exchange),
+            (PointGroup::ExchangeHalfTurn, PointGroup::ExchangeHalfTurn),
+        ] {
+            let mut t = table(from);
+            t.mark_exchange();
+            assert_eq!(t.metadata().unwrap().point_group, to);
+        }
     }
 }
