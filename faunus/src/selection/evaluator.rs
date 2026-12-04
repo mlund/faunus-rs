@@ -191,16 +191,12 @@ impl Expr {
             Self::Name(patterns) => ctx
                 .atom_name
                 .is_some_and(|name| patterns.iter().any(|p| p.matches(name))),
-            Self::Element(patterns) => ctx
-                .atom_kind
-                .element()
-                .is_some_and(|elem| patterns.iter().any(|p| p.matches(elem))),
-            Self::Atomtype(patterns) => patterns.iter().any(|p| p.matches(ctx.atom_kind.name())),
-            Self::Atomid(ranges) => in_ranges(ctx.atom_kind.id(), ranges),
+            Self::Element(_) | Self::Atomtype(_) | Self::Atomid(_) => {
+                self.matches_kind(ctx.atom_kind)
+            }
             Self::Index(ranges) => in_ranges(ctx.abs_idx, ranges),
             Self::Group(ranges) => in_ranges(ctx.group_index, ranges),
             Self::Molecule(patterns) => patterns.iter().any(|p| p.matches(ctx.mol_kind.name())),
-            Self::Protein => ctx.residue_or_atomtype_in(PROTEIN_RESIDUES),
             Self::Backbone => ctx.residue.is_some_and(|r| {
                 PROTEIN_RESIDUES.contains(&r.name())
                     && ctx
@@ -213,23 +209,95 @@ impl Expr {
                         .atom_name
                         .is_none_or(|name| !BACKBONE_ATOMS.contains(&name))
             }),
-            Self::Nucleic => {
-                ctx.residue_or_atomtype_in(DNA_RESIDUES) || ctx.residue_or_atomtype_in(RNA_RESIDUES)
-            }
-            Self::Hydrophobic => ctx.residue_or_atomtype_in(HYDROPHOBIC_RESIDUES),
-            Self::Aromatic => ctx.residue_or_atomtype_in(AROMATIC_RESIDUES),
-            Self::Acidic => ctx.residue_or_atomtype_in(ACIDIC_RESIDUES),
-            Self::Basic => ctx.residue_or_atomtype_in(BASIC_RESIDUES),
-            Self::Polar => ctx.residue_or_atomtype_in(POLAR_RESIDUES),
-            Self::Charged => {
-                ctx.residue_or_atomtype_in(ACIDIC_RESIDUES)
-                    || ctx.residue_or_atomtype_in(BASIC_RESIDUES)
-            }
+            Self::Protein
+            | Self::Nucleic
+            | Self::Hydrophobic
+            | Self::Aromatic
+            | Self::Acidic
+            | Self::Basic
+            | Self::Polar
+            | Self::Charged => self
+                .category_lists()
+                .iter()
+                .any(|names| ctx.residue_or_atomtype_in(names)),
             Self::All => true,
             Self::None => false,
             Self::And(a, b) => a.matches(ctx) && b.matches(ctx),
             Self::Or(a, b) => a.matches(ctx) || b.matches(ctx),
             Self::Not(a) => !a.matches(ctx),
+        }
+    }
+}
+
+impl Expr {
+    /// Residue names a residue-category keyword matches; empty for any other
+    /// keyword. One table, so atom and kind evaluation can't disagree.
+    fn category_lists(&self) -> &'static [&'static [&'static str]] {
+        match self {
+            Self::Protein => &[PROTEIN_RESIDUES],
+            Self::Nucleic => &[DNA_RESIDUES, RNA_RESIDUES],
+            Self::Hydrophobic => &[HYDROPHOBIC_RESIDUES],
+            Self::Aromatic => &[AROMATIC_RESIDUES],
+            Self::Acidic => &[ACIDIC_RESIDUES],
+            Self::Basic => &[BASIC_RESIDUES],
+            Self::Polar => &[POLAR_RESIDUES],
+            Self::Charged => &[ACIDIC_RESIDUES, BASIC_RESIDUES],
+            _ => &[],
+        }
+    }
+
+    /// The first keyword that needs per-instance context (residue, chain, atom
+    /// name, index, group or molecule), which an atom kind alone can't answer.
+    pub(super) fn instance_keyword(&self) -> Option<&'static str> {
+        match self {
+            Self::Chain(_) => Some("chain"),
+            Self::Resname(_) => Some("resname"),
+            Self::Resid(_) => Some("resid"),
+            Self::Name(_) => Some("name"),
+            Self::Index(_) => Some("index"),
+            Self::Group(_) => Some("group"),
+            Self::Molecule(_) => Some("molecule"),
+            Self::Backbone => Some("backbone"),
+            Self::Sidechain => Some("sidechain"),
+            Self::And(a, b) | Self::Or(a, b) => {
+                a.instance_keyword().or_else(|| b.instance_keyword())
+            }
+            Self::Not(a) => a.instance_keyword(),
+            // Exhaustive, so a new keyword must be classified here.
+            Self::Element(_)
+            | Self::Atomtype(_)
+            | Self::Atomid(_)
+            | Self::Protein
+            | Self::Nucleic
+            | Self::Hydrophobic
+            | Self::Aromatic
+            | Self::Acidic
+            | Self::Basic
+            | Self::Polar
+            | Self::Charged
+            | Self::All
+            | Self::None => None,
+        }
+    }
+
+    /// Evaluate against an atom kind alone; residue categories match its
+    /// name, as for a model without residue records. Callers first reject
+    /// [`instance_keyword`](Self::instance_keyword)s, which read as false here.
+    pub(super) fn matches_kind(&self, kind: &AtomKind) -> bool {
+        match self {
+            Self::Element(patterns) => kind
+                .element()
+                .is_some_and(|elem| patterns.iter().any(|p| p.matches(elem))),
+            Self::Atomtype(patterns) => patterns.iter().any(|p| p.matches(kind.name())),
+            Self::Atomid(ranges) => in_ranges(kind.id(), ranges),
+            Self::All => true,
+            Self::And(a, b) => a.matches_kind(kind) && b.matches_kind(kind),
+            Self::Or(a, b) => a.matches_kind(kind) || b.matches_kind(kind),
+            Self::Not(a) => !a.matches_kind(kind),
+            other => other
+                .category_lists()
+                .iter()
+                .any(|names| names.contains(&kind.name())),
         }
     }
 }
