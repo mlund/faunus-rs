@@ -876,6 +876,13 @@ is used as fallback.</p>
 For example, partial energy analysis uses atom-level resolution
 so that atom-type filters (e.g. <code>hydrophobic and molecule MOL1</code>) select
 only the matching atoms rather than the whole molecule.</p>
+<h3 id="atom-kind-selections">Atom-kind selections<a class="headerlink" href="#atom-kind-selections" title="Permanent link">&para;</a></h3>
+<p>Some uses, such as the <a href="https://github.com/mlund/duello">duello</a> contact term, select atom kinds
+rather than atoms. There, only <code>atomtype</code>, <code>atomid</code>, <code>element</code>, the residue categories
+(<code>hydrophobic</code>, <code>charged</code>, ...), <code>all</code>, <code>none</code> and boolean operators are allowed. A residue category
+matches the atom-kind name, as in a coarse-grained model with one bead per residue. Keywords that
+need an atom's place in a molecule (<code>chain</code>, <code>resname</code>, <code>resid</code>, <code>name</code>, <code>index</code>, <code>group</code>,
+<code>molecule</code>, <code>backbone</code>, <code>sidechain</code>) give an error.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="c1"># All sodium atoms</span>
 <span class="nt">selections</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"atomtype</span><span class="nv"> </span><span class="s">Na"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"atomtype</span><span class="nv"> </span><span class="s">Cl"</span><span class="p p-Indicator">]</span>
