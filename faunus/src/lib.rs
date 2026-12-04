@@ -102,6 +102,7 @@ pub mod topology;
 pub mod transform;
 
 pub use error::{Error, Result};
+pub use selection::{Selection, SelectionError};
 pub use simulation::{replay, BoxResult, Simulation, SimulationOutput};
 
 // Simulation machinery. `Simulation` is the only door into it, so exposing these types would

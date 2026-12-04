@@ -95,6 +95,15 @@ For example, partial energy analysis uses atom-level resolution
 so that atom-type filters (e.g. `hydrophobic and molecule MOL1`) select
 only the matching atoms rather than the whole molecule.
 
+### Atom-kind selections
+
+Some uses, such as the [duello](https://github.com/mlund/duello) contact term, select atom kinds
+rather than atoms. There, only `atomtype`, `atomid`, `element`, the residue categories
+(`hydrophobic`, `charged`, ...), `all`, `none` and boolean operators are allowed. A residue category
+matches the atom-kind name, as in a coarse-grained model with one bead per residue. Keywords that
+need an atom's place in a molecule (`chain`, `resname`, `resid`, `name`, `index`, `group`,
+`molecule`, `backbone`, `sidechain`) give an error.
+
 ## Examples
 
 ```yaml

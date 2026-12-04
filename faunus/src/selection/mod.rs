@@ -395,6 +395,32 @@ impl Selection {
         evaluator::group_matches(&self.expr, topology, group, &|i| context.atom_kind(i))
     }
 
+    /// Which of `kinds` match, for callers with no groups or molecule context (e.g. rigid bodies
+    /// outside a simulation).
+    ///
+    /// Residue categories such as `hydrophobic` match the kind's name, as for a coarse-grained
+    /// model with one bead per residue; in a simulation with residue records they match the
+    /// residue name instead.
+    ///
+    /// # Errors
+    /// If the expression uses a keyword that needs per-atom context: `chain`, `resname`, `resid`,
+    /// `name`, `index`, `group`, `molecule`, `backbone` or `sidechain`.
+    pub fn kind_mask(
+        &self,
+        kinds: &[crate::topology::AtomKind],
+    ) -> Result<Vec<bool>, SelectionError> {
+        if let Some(keyword) = self.expr.instance_keyword() {
+            return Err(SelectionError {
+                message: format!("'{keyword}' needs per-atom context; use atom-kind keywords"),
+                position: word_position(&self.source, keyword).unwrap_or(0),
+            });
+        }
+        Ok(kinds
+            .iter()
+            .map(|kind| self.expr.matches_kind(kind))
+            .collect())
+    }
+
     /// Get the original source string.
     pub fn source(&self) -> &str {
         &self.source
@@ -409,7 +435,7 @@ impl Selection {
     /// [`Topology::atomkinds`], which a titration or speciation swap can move away from the
     /// molecule template's. Note this is the position in that slice, not `AtomKind::id()` — the
     /// two happen to coincide, but the `atomid` selection keyword matches on the latter.
-    pub fn resolve_atoms(
+    pub(crate) fn resolve_atoms(
         &self,
         topology: &Topology,
         groups: &[Group],
@@ -422,7 +448,7 @@ impl Selection {
     /// which naturally gives molecule-level selection.
     ///
     /// See [`resolve_atoms`](Self::resolve_atoms) for `get_atom_kind`.
-    pub fn resolve_groups(
+    pub(crate) fn resolve_groups(
         &self,
         topology: &Topology,
         groups: &[Group],
@@ -497,6 +523,81 @@ mod atom_kind_dependence_tests {
         assert!(depends("not element H"));
         assert!(depends("resid 1 or charged"));
         assert!(!depends("molecule water and not name CA"));
+    }
+}
+
+/// Byte offset of `keyword` in `source`, under any alias or case the parser
+/// accepts.
+fn word_position(source: &str, keyword: &str) -> Option<usize> {
+    let word_at = |pos: usize| {
+        let rest = &source[pos..];
+        let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_'));
+        &rest[..end.unwrap_or(rest.len())]
+    };
+    token::tokenize(source)
+        .ok()?
+        .into_iter()
+        .map(|(_, pos)| pos)
+        .find(|&pos| token::reserved_keyword_name(word_at(pos)) == Some(keyword))
+}
+
+#[cfg(test)]
+mod kind_mask_tests {
+    use super::*;
+
+    fn topology() -> Topology {
+        Topology::from_str_partial(
+            "atoms:\n  - {name: LEU, mass: 1.0, element: C}\n  - {name: LYS, mass: 1.0}\n  - {name: PHE, mass: 1.0}\n",
+        )
+        .unwrap()
+    }
+
+    fn mask(expression: &str) -> Result<Vec<bool>, SelectionError> {
+        Selection::parse(expression)
+            .unwrap()
+            .kind_mask(topology().atomkinds())
+    }
+
+    // One bead per residue: the category matches the kind's name.
+    #[test]
+    fn hydrophobic_default_picks_leu_not_lys() {
+        assert_eq!(mask("hydrophobic").unwrap(), [true, false, true]);
+    }
+
+    #[test]
+    fn boolean_logic_over_kind_keywords() {
+        assert_eq!(
+            mask("hydrophobic and not atomtype PHE").unwrap(),
+            [true, false, false]
+        );
+        assert_eq!(
+            mask("element C or atomtype LYS").unwrap(),
+            [true, true, false]
+        );
+    }
+
+    // Checked on the expression, so an empty kind list can't hide it.
+    #[test]
+    fn residue_keyword_is_rejected() {
+        for expression in [
+            "resname LEU",
+            "chain A",
+            "molecule x",
+            "index 0",
+            "hydrophobic and name CA",
+        ] {
+            assert!(mask(expression).is_err(), "{expression}");
+        }
+    }
+
+    // The error points at the keyword as typed, not at a pattern that
+    // happens to contain it.
+    #[test]
+    fn rejection_points_at_the_keyword() {
+        let at = |expression| mask(expression).unwrap_err().position;
+        assert_eq!(at("hydrophobic and RESNAME LEU"), 16);
+        assert_eq!(at("atomtype myname or name CA"), 19);
+        assert_eq!(at("all and not RESN ALA"), 12, "an alias");
     }
 }
 
