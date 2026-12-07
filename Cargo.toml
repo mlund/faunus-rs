@@ -25,6 +25,7 @@ duello = { path = "duello" }
 
 # Redirect crates.io dependencies to local workspace checkouts
 [patch.crates-io]
+cgkitten = { path = "cgkitten" }
 coulomb = { path = "coulomb" }
 
 [profile.release]
