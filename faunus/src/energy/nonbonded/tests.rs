@@ -615,6 +615,29 @@ fn get_test_splined_matrix() -> (Backend, NonbondedMatrix, NonbondedMatrixSpline
     (system, nonbonded, splined)
 }
 
+// Umbrella and Wang–Landau walkers clone the context; copying the tables made memory
+// grow with the thread count.
+#[test]
+fn cloned_backend_shares_spline_tables() {
+    use crate::context::{WithHamiltonian, WithSimulationCell, WithTopology};
+    let (system, _, splined) = get_test_splined_matrix();
+    let backend = Backend::from_raw_parts(
+        system.topology(),
+        system.cell().clone(),
+        RefCell::new(Hamiltonian::from(vec![splined.into()])),
+        None,
+        &mut rand::thread_rng(),
+    )
+    .unwrap();
+    let walker = backend.clone();
+    let original = backend.hamiltonian();
+    let cloned = walker.hamiltonian();
+    assert!(std::ptr::eq(
+        original.splined_nonbonded().unwrap().get_potentials(),
+        cloned.splined_nonbonded().unwrap().get_potentials(),
+    ));
+}
+
 #[test]
 fn test_nonbonded_matrix_splined_new() {
     let (_, nonbonded, splined) = get_test_splined_matrix();
@@ -1437,7 +1460,10 @@ impl IsotropicTwobodyEnergy for UnitPotential {
 
 fn unit_matrix(spline: &NonbondedMatrixSplined) -> NonbondedMatrix<UnitPotential> {
     NonbondedMatrix {
-        potentials: SquareMatrix::from_element(spline.potentials.order(), UnitPotential),
+        potentials: Arc::new(SymmetricMatrix::from_fn(
+            spline.potentials.order(),
+            |_, _| UnitPotential,
+        )),
         exclusions: spline.exclusions.clone(),
         cache: Default::default(),
         cutoff: Some(5.0),

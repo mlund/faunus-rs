@@ -33,7 +33,7 @@ pub struct SquareMatrix<T> {
 
 impl<T> SquareMatrix<T> {
     /// Build an `order × order` matrix from a function of the row and column.
-    pub(crate) fn from_fn(order: usize, mut f: impl FnMut(usize, usize) -> T) -> Self {
+    pub fn from_fn(order: usize, mut f: impl FnMut(usize, usize) -> T) -> Self {
         match Self::try_from_fn(order, |i, j| Ok::<_, std::convert::Infallible>(f(i, j))) {
             Ok(matrix) => matrix,
             Err(never) => match never {},
@@ -72,8 +72,9 @@ impl<T> SquareMatrix<T> {
     ///
     /// # Safety
     /// Both `i` and `j` must be less than [`order`](Self::order).
+    #[doc(hidden)] // public only for the pair-lookup benchmark
     #[inline]
-    pub(crate) unsafe fn uget(&self, (i, j): (usize, usize)) -> &T {
+    pub unsafe fn uget(&self, (i, j): (usize, usize)) -> &T {
         debug_assert!(i < self.order && j < self.order);
         self.data.get_unchecked(i * self.order + j)
     }
@@ -90,16 +91,6 @@ impl<T> SquareMatrix<T> {
     /// Iterate all elements in row-major order.
     pub fn iter(&self) -> impl Iterator<Item = &T> {
         self.data.iter()
-    }
-}
-
-impl<T: Clone> SquareMatrix<T> {
-    /// Build an `order × order` matrix with every element cloned from `value`.
-    pub(crate) fn from_element(order: usize, value: T) -> Self {
-        Self {
-            data: vec![value; order * order],
-            order,
-        }
     }
 }
 
@@ -165,16 +156,8 @@ mod tests {
     }
 
     #[test]
-    fn from_element_fills_every_slot() {
-        let m = SquareMatrix::from_element(3, 7u8);
-        assert_eq!(m.order(), 3);
-        assert!(m.iter().all(|&v| v == 7));
-        assert_eq!(m.iter().count(), 9);
-    }
-
-    #[test]
     fn index_mut_writes_one_element() {
-        let mut m = SquareMatrix::from_element(2, 0u8);
+        let mut m = SquareMatrix::from_fn(2, |_, _| 0u8);
         m[(0, 1)] = 5;
         assert_eq!(m[(0, 1)], 5);
         assert_eq!(m[(1, 0)], 0, "indexing must not be symmetric");
@@ -188,7 +171,7 @@ mod tests {
 
     #[test]
     fn zero_order_is_empty() {
-        let m = SquareMatrix::<u8>::from_element(0, 1);
+        let m = SquareMatrix::from_fn(0, |_, _| 1u8);
         assert_eq!(m.order(), 0);
         assert_eq!(m.iter().count(), 0);
         assert_eq!(m.get((0, 0)), None);

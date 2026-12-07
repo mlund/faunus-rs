@@ -491,6 +491,10 @@ system:
 | `cell_list`        | no       | `true`       | Use cell list for spatial acceleration   |
 | `bounding_spheres` | no       | `true`       | Use bounding-sphere culling of distant group pairs |
 
+Each pair of atom kinds gets one table of 64 bytes per grid point, so $n$ kinds use
+$n(n+1)/2$ tables: 20 kinds at 20 000 points take about 270 MB. The memory does not grow
+with the number of threads.
+
 Available grid types:
 
 | Grid type      | Description                                              |

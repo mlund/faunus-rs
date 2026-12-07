@@ -10,7 +10,7 @@ use interatomic::twobody::{ArcPotential, IsotropicTwobodyEnergy};
 
 use crate::{group::Group, topology::Topology, Change};
 
-use super::{builder::PairPotentialBuilder, square_matrix::SquareMatrix, EnergyChange};
+use super::{builder::PairPotentialBuilder, symmetric_matrix::SymmetricMatrix, EnergyChange};
 
 /// Evaluates analytical Coulomb for excluded pairs in opted-in molecules.
 ///
@@ -20,7 +20,7 @@ use super::{builder::PairPotentialBuilder, square_matrix::SquareMatrix, EnergyCh
 #[derive(Debug, Clone)]
 pub struct ExcludedCoulomb {
     /// Coulomb-only potentials indexed by atom-kind pair.
-    potentials: SquareMatrix<ArcPotential>,
+    potentials: SymmetricMatrix<ArcPotential>,
 }
 
 impl ExcludedCoulomb {
@@ -31,22 +31,14 @@ impl ExcludedCoulomb {
         medium: Option<interatomic::coulomb::Medium>,
     ) -> anyhow::Result<Self> {
         let atoms = topology.atomkinds();
-        let n = atoms.len();
-        let mut potentials =
-            SquareMatrix::from_element(n, ArcPotential::new(interatomic::twobody::NoInteraction));
-
-        for i in 0..n {
-            for j in i..n {
-                if let Some(pot) =
-                    pairpot_builder.get_coulomb_interaction(&atoms[i], &atoms[j], medium.clone())?
-                {
-                    let arc = ArcPotential(pot.into());
-                    potentials[(i, j)] = arc.clone();
-                    potentials[(j, i)] = arc;
-                }
-            }
-        }
-
+        let potentials = SymmetricMatrix::try_from_fn(atoms.len(), |i, j| {
+            let coulomb =
+                pairpot_builder.get_coulomb_interaction(&atoms[i], &atoms[j], medium.clone())?;
+            anyhow::Ok(coulomb.map_or_else(
+                || ArcPotential::new(interatomic::twobody::NoInteraction),
+                |pot| ArcPotential(pot.into()),
+            ))
+        })?;
         Ok(Self { potentials })
     }
 

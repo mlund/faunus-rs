@@ -327,7 +327,7 @@ pub(super) fn extract_spline_data<T: Context>(context: &T) -> GpuSplineUpload {
 
     let spline_data =
         interatomic::gpu::GpuSplineData::<interatomic::gpu::PowerLaw2>::from_potentials(
-            nb.get_potentials().iter(),
+            nb.get_potentials().iter_row_major(),
         );
     let spline_params = crate::energy::nonbonded_kernel::repack_spline_params(&spline_data.params);
     let spline_coeffs =

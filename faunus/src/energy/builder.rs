@@ -1464,6 +1464,19 @@ mod tests {
             .unwrap();
         assert_behavior(interaction, expected);
 
+        // The nonbonded matrix stores one triangle, so the typed pair potential
+        // must not depend on order either, for a custom pair and a mixed one.
+        for (a, b) in [(&atom1, &atom2), (&atom1, &atom3)] {
+            let ab = nonbonded.get_pair_pot(a, b, Some(medium.clone())).unwrap();
+            let ba = nonbonded.get_pair_pot(b, a, Some(medium.clone())).unwrap();
+            for r in [1.2, 2.5, 4.0, 9.0] {
+                assert_eq!(
+                    ab.isotropic_twobody_energy(r * r),
+                    ba.isotropic_twobody_energy(r * r)
+                );
+            }
+        }
+
         // default
         let expected = interaction1.to_boxed(&atom2, &atom1, None).unwrap();
         let interaction = nonbonded

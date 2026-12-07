@@ -44,6 +44,7 @@ mod sasa;
 pub(crate) mod slab_potential;
 pub mod square_matrix;
 pub(crate) mod stateful;
+mod symmetric_matrix;
 mod tabulated;
 mod template;
 
@@ -66,6 +67,7 @@ pub use penalty::{Penalty, PenaltyBuilder};
 pub use polymer_depletion::{PolymerDepletion, PolymerDepletionBuilder};
 pub use sasa::{SasaEnergy, SasaEnergyBuilder};
 pub use square_matrix::SquareMatrix;
+pub use symmetric_matrix::SymmetricMatrix;
 pub use tabulated::{Tabulated3DBuilder, Tabulated6DBuilder, TabulatedEnergy};
 
 // Re-export spline types from interatomic for convenience
