@@ -634,7 +634,6 @@ impl NonbondedMatrix {
         medium: Option<interatomic::coulomb::Medium>,
     ) -> anyhow::Result<Self> {
         let builder = HamiltonianBuilder::from_file(file)?;
-        builder.validate(topology.atomkinds())?;
         Self::new(builder.nonbonded().unwrap(), topology, medium)
     }
 
@@ -645,18 +644,18 @@ impl NonbondedMatrix {
         medium: Option<interatomic::coulomb::Medium>,
     ) -> anyhow::Result<Self> {
         let builder = HamiltonianBuilder::from_str(yaml)?;
-        builder.validate(topology.atomkinds())?;
         Self::new(builder.nonbonded().unwrap(), topology, medium)
     }
 
     /// Create a new NonbondedMatrix using enum-dispatched [`PairPot`] potentials.
     #[allow(clippy::new_ret_no_self)]
-    pub(super) fn new(
+    pub(crate) fn new(
         pairpot_builder: &PairPotentialBuilder,
         topology: &Topology,
         medium: Option<interatomic::coulomb::Medium>,
     ) -> anyhow::Result<Self> {
         let atoms = topology.atomkinds();
+        pairpot_builder.validate(atoms)?;
         let n_atom_types = atoms.len();
 
         let potentials = SymmetricMatrix::try_from_fn(n_atom_types, |i, j| {

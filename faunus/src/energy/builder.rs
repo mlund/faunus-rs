@@ -103,6 +103,16 @@ pub struct MixingParams<T> {
     _phantom: PhantomData<T>,
 }
 
+impl<T> MixingParams<T> {
+    pub(crate) fn new(mixing: CombinationRule, cutoff: Option<f64>) -> Self {
+        Self {
+            mixing,
+            cutoff,
+            _phantom: PhantomData,
+        }
+    }
+}
+
 /// Construct a potential from combined atom parameters, factoring out the
 /// per-type mixing logic that was previously duplicated across five
 /// `PairInteraction::to_boxed` match arms.
@@ -247,7 +257,7 @@ pub enum PairInteraction {
 
 impl PairInteraction {
     /// The YAML tag, for messages.
-    const fn name(&self) -> &'static str {
+    pub(crate) const fn name(&self) -> &'static str {
         match self {
             Self::AshbaughHatch(_) => "AshbaughHatch",
             Self::KimHummer(_) => "KimHummer",
@@ -461,10 +471,18 @@ pub struct PairPotentialBuilder {
     #[serde(default)]
     default: Vec<PairInteraction>,
 
-    #[serde(default, with = "::serde_with::rust::maps_duplicate_key_is_error")]
+    #[serde(
+        default,
+        deserialize_with = "::serde_with::rust::maps_duplicate_key_is_error::deserialize",
+        serialize_with = "serialize_sorted"
+    )]
     replace: HashMap<UnorderedPair<String>, Vec<PairInteraction>>,
 
-    #[serde(default, with = "::serde_with::rust::maps_duplicate_key_is_error")]
+    #[serde(
+        default,
+        deserialize_with = "::serde_with::rust::maps_duplicate_key_is_error::deserialize",
+        serialize_with = "serialize_sorted"
+    )]
     append: HashMap<UnorderedPair<String>, Vec<PairInteraction>>,
 
     /// Optional spline configuration for the nonbonded interactions.
@@ -483,6 +501,16 @@ pub struct PairPotentialBuilder {
     /// Only has an effect together with `cutoff`.
     #[serde(default = "default_bounding_spheres")]
     bounding_spheres: bool,
+}
+
+/// Pair maps in name order, so written YAML is reproducible.
+fn serialize_sorted<S: serde::Serializer>(
+    map: &HashMap<UnorderedPair<String>, Vec<PairInteraction>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut entries: Vec<_> = map.iter().collect();
+    entries.sort_by_key(|(UnorderedPair(a, b), _)| UnorderedPair(a, b).into_ordered_tuple());
+    serializer.collect_map(entries)
 }
 
 // Manual `Default` so `bounding_spheres` matches its serde default (`true`);
@@ -560,6 +588,67 @@ impl PairPotentialBuilder {
         {
             ignored("`cutoff` and `bounding_spheres`");
         }
+    }
+
+    /// Short-range potential for `a`–`b`, in place of the default short-range term.
+    /// A charged pair keeps the default Coulomb (`append`); a neutral pair gets only
+    /// `interaction` (`replace`), skipping a Coulomb 0×0. Push defaults first.
+    ///
+    /// # Errors
+    /// If the pair is already set, `interaction` is Coulomb, or the pair is charged and a
+    /// default short-range term of another type would apply alongside `interaction`.
+    pub(crate) fn insert_short_range(
+        &mut self,
+        a: &str,
+        b: &str,
+        interaction: PairInteraction,
+        neutral: bool,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            !interaction.is_coulomb(),
+            "pair [{a}, {b}]: not short-range"
+        );
+        let key = UnorderedPair(a.to_owned(), b.to_owned());
+        anyhow::ensure!(
+            !self.replace.contains_key(&key) && !self.append.contains_key(&key),
+            "pair [{a}, {b}] given twice"
+        );
+        if neutral {
+            self.replace.insert(key, vec![interaction]);
+            return Ok(());
+        }
+        // `append` overrides only defaults of its own type; another would add to it.
+        let kind = std::mem::discriminant(&interaction);
+        if let Some(other) = self
+            .default
+            .iter()
+            .find(|d| !d.is_coulomb() && std::mem::discriminant(*d) != kind)
+        {
+            anyhow::bail!(
+                "charged pair [{a}, {b}]: {} can't replace the default {}",
+                interaction.name(),
+                other.name()
+            );
+        }
+        self.append.insert(key, vec![interaction]);
+        Ok(())
+    }
+
+    /// Pairs must name existing kinds, so no override is silently dropped.
+    pub(crate) fn validate(&self, atom_kinds: &[AtomKind]) -> anyhow::Result<()> {
+        for key @ UnorderedPair(x, y) in self.replace.keys().chain(self.append.keys()) {
+            for name in [x, y] {
+                anyhow::ensure!(
+                    atom_kinds.iter().any(|atom| atom.name() == name),
+                    "Atom kind '{name}' specified in `nonbonded` does not exist."
+                );
+            }
+            anyhow::ensure!(
+                !(self.replace.contains_key(key) && self.append.contains_key(key)),
+                "Pair [{x}, {y}] cannot appear in both `replace` and `append`."
+            );
+        }
+        Ok(())
     }
 
     /// Append a pair interaction to the `default` list.
@@ -1123,36 +1212,10 @@ impl HamiltonianBuilder {
         Ok(builder)
     }
 
-    /// Check that every atom kind named in the nonbonded `replace`/`append`
-    /// sections exists in the topology.
-    ///
-    /// The per-term duplicate policy is enforced earlier, at parse time
-    /// ([`validate_uniqueness`](Self::validate_uniqueness)), so every construction
-    /// path is covered rather than only those that reach this atom-kind check.
-    pub(crate) fn validate(&self, atom_kinds: &[AtomKind]) -> anyhow::Result<()> {
-        if let Some(pb) = self.nonbonded() {
-            for key @ UnorderedPair(x, y) in pb.replace.keys().chain(pb.append.keys()) {
-                for name in [x, y] {
-                    anyhow::ensure!(
-                        atom_kinds.iter().any(|atom| atom.name() == name),
-                        "Atom kind '{name}' specified in `nonbonded` does not exist."
-                    );
-                }
-                anyhow::ensure!(
-                    !(pb.replace.contains_key(key) && pb.append.contains_key(key)),
-                    "Pair [{x}, {y}] cannot appear in both `replace` and `append`."
-                );
-            }
-        }
-
-        Ok(())
-    }
-
     /// Reject a second copy of any energy term that must be unique.
     ///
     /// Called from [`from_file`](Self::from_file)/[`from_str`](Self::from_str) so the
-    /// policy holds by construction — a downstream caller (e.g. `Hamiltonian::from_file`)
-    /// cannot skip it the way it can skip the atom-kind [`validate`](Self::validate).
+    /// policy holds by construction; no downstream caller can skip it.
     fn validate_uniqueness(&self) -> anyhow::Result<()> {
         let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for term in &self.terms {
@@ -1282,17 +1345,18 @@ mod tests {
             .unwrap();
 
         let atoms = [atom_ow.clone(), atom_hw.clone()];
-        builder.validate(&atoms).unwrap();
+        let pairs = builder.nonbonded().unwrap();
+        pairs.validate(&atoms).unwrap();
 
         let atoms = [atom_ow.clone()];
-        let error = builder.validate(&atoms).unwrap_err();
+        let error = pairs.validate(&atoms).unwrap_err();
         assert_eq!(
             &error.to_string(),
             "Atom kind 'HW' specified in `nonbonded` does not exist."
         );
 
         let atoms = [atom_hw.clone()];
-        let error = builder.validate(&atoms).unwrap_err();
+        let error = pairs.validate(&atoms).unwrap_err();
         assert_eq!(
             &error.to_string(),
             "Atom kind 'OW' specified in `nonbonded` does not exist."

@@ -49,6 +49,7 @@ use std::fmt::Debug;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+pub(crate) use atom::Hydrophobicity;
 pub use atom::{set_missing_epsilon, AtomKind, AtomKindBuilder, CombinationRule};
 #[allow(unused_imports)]
 pub(crate) use bond::BondKind;

@@ -92,6 +92,7 @@ pub use info::*;
 pub mod cell;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub mod coarse_grained;
 // A wildcard arm on a `Change`/`GroupChange` match silently swallows a new variant — the class
 // of bug behind the deferred energy issues. Scope the lint here so a forgotten variant in an
 // energy term is a compile error; genuinely-safe non-`Change` wildcards carry a local `#[allow]`.
