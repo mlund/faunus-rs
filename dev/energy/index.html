@@ -1628,6 +1628,9 @@ Add a <code>spline</code> section inside <code>!Nonbonded</code>:</p>
 </tr>
 </tbody>
 </table>
+<p>Each pair of atom kinds gets one table of 64 bytes per grid point, so <span class="arithmatex">\(n\)</span> kinds use
+<span class="arithmatex">\(n(n+1)/2\)</span> tables: 20 kinds at 20 000 points take about 270 MB. The memory does not grow
+with the number of threads.</p>
 <p>Available grid types:</p>
 <table>
 <thead>
