@@ -3000,6 +3000,7 @@ dependencies = [
  "average 0.13.1",
  "bytemuck",
  "clap",
+ "criterion",
  "cubecl",
  "derive-getters",
  "derive_builder",

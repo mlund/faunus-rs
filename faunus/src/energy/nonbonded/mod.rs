@@ -26,6 +26,7 @@ use crate::ObserveContext;
 use anyhow::Context as _;
 use interatomic::twobody::{IsotropicTwobodyEnergy, SplineConfig, SplinedPotential};
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::{
     cell::{PbcParams, SimulationCell},
@@ -38,7 +39,7 @@ use crate::{
 use super::{
     builder::HamiltonianBuilder,
     exclusions::{ExclusionMatrix, ExclusionRow},
-    square_matrix::SquareMatrix,
+    symmetric_matrix::SymmetricMatrix,
     EnergyChange,
 };
 
@@ -64,8 +65,9 @@ const fn canonical_mol_pair(a: MoleculeId, b: MoleculeId) -> [MoleculeId; 2] {
 /// This is used automatically when [`super::tabulated::TabulatedEnergy`] handles the same pairs.
 #[derive(Debug, Clone)]
 pub struct NonbondedMatrix<P = PairPot> {
-    /// Matrix of pair potentials based on atom type ids.
-    pub(super) potentials: SquareMatrix<P>,
+    /// Pair potentials by atom kind. Shared, so cloning a context (walkers, trial copies)
+    /// doesn't copy tables that can reach gigabytes.
+    pub(super) potentials: Arc<SymmetricMatrix<P>>,
     /// Matrix of excluded interactions.
     pub(super) exclusions: ExclusionMatrix,
     /// Pairwise inter-group energy cache for O(1) old-energy lookup in MC moves.
@@ -400,7 +402,7 @@ impl<P: IsotropicTwobodyEnergy, S: SimulationCell, C: ObserveContext> CachedPair
 /// A sweep picks its partners one at a time. Going through [`NonbondedMatrix::particle_energy`] for
 /// that adds a call site that can cost it its inlining, and with it every loop's speed.
 struct PairProbe<'a, P, S: SimulationCell> {
-    potentials: &'a SquareMatrix<P>,
+    potentials: &'a SymmetricMatrix<P>,
     arrays: &'a ParticleArrays<'a, S>,
     x: f64,
     y: f64,
@@ -553,8 +555,8 @@ impl<P: IsotropicTwobodyEnergy> StatefulEnergy for NonbondedMatrix<P> {
 }
 
 impl<P> NonbondedMatrix<P> {
-    /// Get square matrix of pair potentials for all atom type combinations.
-    pub const fn get_potentials(&self) -> &SquareMatrix<P> {
+    /// Pair potentials for all atom kind combinations.
+    pub fn get_potentials(&self) -> &SymmetricMatrix<P> {
         &self.potentials
     }
 
@@ -614,7 +616,7 @@ impl NonbondedMatrix {
     /// potential is unbounded (e.g. bare Lennard-Jones or un-cutoff Coulomb).
     pub(crate) fn required_cull_cutoff(&self) -> f64 {
         self.potentials
-            .iter()
+            .iter_unordered_pairs()
             .map(interatomic::Cutoff::cutoff)
             .fold(0.0, f64::max)
     }
@@ -657,19 +659,14 @@ impl NonbondedMatrix {
         let atoms = topology.atomkinds();
         let n_atom_types = atoms.len();
 
-        let mut potentials = SquareMatrix::from_element(n_atom_types, PairPot::default());
-
-        for i in 0..n_atom_types {
-            for j in 0..n_atom_types {
-                potentials[(i, j)] =
-                    pairpot_builder.get_pair_pot(&atoms[i], &atoms[j], medium.clone())?;
-            }
-        }
+        let potentials = SymmetricMatrix::try_from_fn(n_atom_types, |i, j| {
+            pairpot_builder.get_pair_pot(&atoms[i], &atoms[j], medium.clone())
+        })?;
 
         let exclusions = ExclusionMatrix::from_topology(topology);
 
         Ok(Self {
-            potentials,
+            potentials: Arc::new(potentials),
             exclusions,
             cache: GroupPairCache::default(),
             cutoff: None,
@@ -710,7 +707,7 @@ impl NonbondedMatrix<SplinedPotential> {
         // grid points are wasted on a long flat tail (risk of spline ringing).
         let half_rsq = (cutoff * 0.5) * (cutoff * 0.5);
         let max_energy_at_half = source
-            .iter()
+            .iter_unordered_pairs()
             .map(|p| p.isotropic_twobody_energy(half_rsq).abs())
             .fold(0.0f64, f64::max);
         if max_energy_at_half < 1e-6 {
@@ -721,14 +718,14 @@ impl NonbondedMatrix<SplinedPotential> {
             );
         }
 
-        let potentials = SquareMatrix::try_from_fn(source.order(), |i, j| {
+        let potentials = SymmetricMatrix::try_from_fn(source.order(), |i, j| {
             let potential = source.get((i, j)).expect("Index should be valid");
             SplinedPotential::with_cutoff(potential, cutoff, config.clone())
                 .with_context(|| format!("spline for atom types {i} and {j}"))
         })?;
 
         Ok(Self {
-            potentials,
+            potentials: Arc::new(potentials),
             exclusions: nonbonded.exclusions.clone(),
             cache: GroupPairCache::default(),
             cutoff: Some(cutoff),
@@ -1254,6 +1251,8 @@ impl<P: IsotropicTwobodyEnergy> NonbondedMatrix<P> {
         // SAFETY: i is a valid particle index from an active group range.
         let (xi, yi, zi, kind_i) = unsafe { read_particle(arrays, i) };
         let exclusions = self.exclusions.row(i);
+        // Through the Arc once, not per pair.
+        let potentials: &SymmetricMatrix<P> = &self.potentials;
 
         for j in targets {
             debug_assert!(j < arrays.x.len());
@@ -1264,8 +1263,7 @@ impl<P: IsotropicTwobodyEnergy> NonbondedMatrix<P> {
                 let dr = arrays.distance_vector_to(xi, yi, zi, j);
                 let rsq = dr[0].mul_add(dr[0], dr[1].mul_add(dr[1], dr[2] * dr[2]));
                 let kind_j = *arrays.atom_kinds.get_unchecked(j) as usize;
-                let f_mag = self
-                    .potentials
+                let f_mag = potentials
                     .uget((kind_i, kind_j))
                     .isotropic_twobody_force(rsq);
                 if f_mag == 0.0 {
