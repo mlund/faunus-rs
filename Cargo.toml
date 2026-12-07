@@ -14,12 +14,6 @@ members = [
 [patch."https://github.com/mlund/faunus-rs.git"]
 faunus = { path = "faunus" }
 
-[patch."https://github.com/mlund/interatomic.git"]
-interatomic = { path = "interatomic" }
-
-[patch."https://github.com/mlund/cgkitten.git"]
-cgkitten = { path = "cgkitten" }
-
 [patch."https://github.com/mlund/icotable.git"]
 icotable = { path = "icotable" }
 
@@ -30,6 +24,7 @@ duello = { path = "duello" }
 [patch.crates-io]
 cgkitten = { path = "cgkitten" }
 coulomb = { path = "coulomb" }
+interatomic = { path = "interatomic" }
 
 [profile.release]
 #strip = true

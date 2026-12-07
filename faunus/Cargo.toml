@@ -25,8 +25,8 @@ dyn-clone = "1.0.17"
 exmex = { version = "0.20", features = ["value"] }
 flate2 = "1.0.35"
 icotable = { git = "https://github.com/mlund/icotable.git" }
-interatomic = { git = "https://github.com/mlund/interatomic.git", features = ["serde", "custom", "gpu"] }
-cgkitten = { git = "https://github.com/mlund/cgkitten.git", default-features = false }
+interatomic = { version = "0.7", features = ["serde", "custom", "gpu"] }
+cgkitten = { version = "0.7", default-features = false }
 itertools = "0.10"
 log = "0.4"
 minijinja = { version = "2.18", default-features = false, features = ["builtins", "loop_controls", "serde"] }
