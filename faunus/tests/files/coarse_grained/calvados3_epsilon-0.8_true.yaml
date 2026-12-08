@@ -1,0 +1,41 @@
+# model: multi
+atoms:
+  - {charge: 0.0000, mass: 71.07, name: ALA, σ: 5.04, ε: 0.8368, hydrophobicity: !Lambda 0.3377244362031627}
+  - {charge: 0.0000, mass: 113.16, name: LEU, σ: 6.18, ε: 0.8368, hydrophobicity: !Lambda 0.5548615312993875}
+  - {charge: 0.0000, mass: 147.18, name: PHE, σ: 6.36, ε: 0.8368, hydrophobicity: !Lambda 0.8906449355499866}
+  - {charge: 2.0000, mass: 59.00, name: ZN, σ: 2, ε: 0.8368, hydrophobicity: !Lambda 0}
+  - {charge: 0.0000, mass: 115.09, name: ASP, σ: 5.58, ε: 0.8368, hydrophobicity: !Lambda 0.092587557536158}
+  - {charge: 0.6200, mass: 50.00, name: ALA1, σ: 2, ε: 0.8368, hydrophobicity: !Lambda 0}
+  - {charge: -0.9700, mass: 61.00, name: ASP1, σ: 2, ε: 0.8368, hydrophobicity: !Lambda 0} # virtual titratable site
+  - {charge: -0.9300, mass: 129.11, name: GLU, σ: 5.92, ε: 0.8368, hydrophobicity: !Lambda 0.000249590539426}
+  - {charge: -0.8800, mass: 58.00, name: GLY, σ: 2, ε: 0.8368, hydrophobicity: !Lambda 0}
+  - {charge: 0.9700, mass: 128.17, name: LYS, σ: 6.36, ε: 0.8368, hydrophobicity: !Lambda 0.1380602542039267}
+  - {charge: -0.1200, mass: 163.18, name: TYR, σ: 6.46, ε: 0.8368, hydrophobicity: !Lambda 0.950628687301107}
+
+system:
+  energy:
+    - !Nonbonded
+      # A Coulomb term is automatically added
+      default:
+        - !AshbaughHatch {mixing: arithmetic, cutoff: 20}
+      replace:
+        [ALA, ALA]:
+          - !AshbaughHatch {σ: 5.0400, ε: 0.6694, λ: 0.3377, cutoff: 20}
+        [ALA, LEU]:
+          - !AshbaughHatch {σ: 5.6100, ε: 0.6694, λ: 0.4463, cutoff: 20}
+        [ALA, PHE]:
+          - !AshbaughHatch {σ: 5.7000, ε: 0.6694, λ: 0.6142, cutoff: 20}
+        [ALA, TYR]:
+          - !AshbaughHatch {σ: 5.7500, ε: 0.6694, λ: 0.6442, cutoff: 20}
+        [LEU, LEU]:
+          - !AshbaughHatch {σ: 6.1800, ε: 0.6694, λ: 0.5549, cutoff: 20}
+        [LEU, PHE]:
+          - !AshbaughHatch {σ: 6.2700, ε: 0.6694, λ: 0.7228, cutoff: 20}
+        [LEU, TYR]:
+          - !AshbaughHatch {σ: 6.3200, ε: 0.6694, λ: 0.7527, cutoff: 20}
+        [PHE, PHE]:
+          - !AshbaughHatch {σ: 6.3600, ε: 0.6694, λ: 0.8906, cutoff: 20}
+        [PHE, TYR]:
+          - !AshbaughHatch {σ: 6.4100, ε: 0.6694, λ: 0.9206, cutoff: 20}
+        [TYR, TYR]:
+          - !AshbaughHatch {σ: 6.4600, ε: 0.6694, λ: 0.9506, cutoff: 20}

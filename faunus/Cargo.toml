@@ -26,7 +26,7 @@ exmex = { version = "0.20", features = ["value"] }
 flate2 = "1.0.35"
 icotable = { git = "https://github.com/mlund/icotable.git" }
 interatomic = { version = "0.7", features = ["serde", "custom", "gpu"] }
-cgkitten = { version = "0.7", default-features = false }
+cgkitten = { version = "0.8", default-features = false }
 itertools = "0.10"
 log = "0.4"
 minijinja = { version = "2.18", default-features = false, features = ["builtins", "loop_controls", "serde"] }

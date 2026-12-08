@@ -1,0 +1,12 @@
+# model: single
+atoms:
+  - {charge: 0.0000, mass: 51.00, name: ALA}
+  - {charge: 0.0000, mass: 52.00, name: LEU}
+  - {charge: 0.0000, mass: 53.00, name: PHE}
+  - {charge: 0.0000, mass: 57.00, name: UNK}
+  - {charge: 2.0000, mass: 59.00, name: ZN}
+  - {charge: 0.6200, mass: 50.00, name: ALA1}
+  - {charge: -0.9300, mass: 56.00, name: GLU}
+  - {charge: -0.8800, mass: 58.00, name: GLY}
+  - {charge: 0.9700, mass: 54.00, name: LYS}
+  - {charge: -0.1200, mass: 55.00, name: TYR}

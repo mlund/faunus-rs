@@ -13,11 +13,13 @@
 // limitations under the license.
 
 use crate::{simulation::git_revision, Simulation};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use indicatif::ProgressBar;
 use pretty_env_logger::env_logger::DEFAULT_FILTER_ENV;
 use std::path::PathBuf;
+
+mod coarse_grain;
 
 #[derive(Debug, Subcommand)]
 enum Commands {
@@ -81,6 +83,9 @@ enum Commands {
         #[clap(long, short = 'j', default_value = "0")]
         threads: usize,
     },
+    /// Coarse-grain a protein structure into atom kinds, pair potentials and coordinates
+    #[clap(arg_required_else_help = true)]
+    CoarseGrain(Box<coarse_grain::CoarseGrainArgs>),
 }
 
 #[derive(Parser)]
@@ -207,6 +212,29 @@ pub fn do_main() -> Result<()> {
                 return Ok(());
             }
             wl.run(&state_dir, &output, threads)?;
+        }
+        Commands::CoarseGrain(cg) => {
+            let paths = cg.paths()?;
+            for path in &paths {
+                probe_output_path(path)?;
+            }
+            // Lossy, as clap accepts non-UTF-8 paths; a newline would end the comment.
+            let arguments = std::env::args_os()
+                .skip(1)
+                .map(|a| a.to_string_lossy().replace('\n', " "))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let header = format!("faunus {} {arguments}", env!("CARGO_PKG_VERSION"));
+            let output = cg.run(&header)?;
+            if args.check {
+                log_check_ok();
+                return Ok(());
+            }
+            for (path, text) in paths.iter().zip(output) {
+                std::fs::write(path, text)
+                    .with_context(|| format!("Cannot write '{}'", path.display()))?;
+                log::info!("Wrote {}", path.display());
+            }
         }
     }
     Ok(())

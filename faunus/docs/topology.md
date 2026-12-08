@@ -159,6 +159,66 @@ system:
       insert: !RandomWalk {bond_length: 3.8}
 ```
 
+### Coarse-Grained Proteins
+
+`faunus coarse-grain` turns a protein structure into atom types, pair potentials
+and bead positions for a coarse-grained model:
+
+```bash
+faunus coarse-grain 2CDS.cif --model calvados3 --ph 7.0
+```
+
+Each residue becomes a bead at its centre of mass, and the termini get beads of
+their own. With the default `--cg multi`, every titratable residue also gets a
+bead at its charge centre; `--cg single` keeps one bead per residue. Charges come
+from Monte Carlo titration at the given pH, temperature and ionic strength
+(`--ph`, `--temperature`, `--ionic-strength`); `--mc 0` uses
+Henderson–Hasselbalch instead, and `--pka HIS=6.0` overrides a pKa.
+Titratable beads of one residue type with nearly equal charges share an atom type
+and their mean charge; `--merge-tol` (default 0.02 e) is the largest gap between
+neighbouring charges in such a group.
+
+The command writes two files:
+
+- `topology.yaml` (`--top`): atom types with charge, mass and force-field
+  parameters, plus a `!Nonbonded` term with the pair potentials. The first line
+  records the command.
+- `2CDS.xyz` (`--xyz`): bead positions, by default in the current directory.
+
+`--model` selects the force field:
+
+| `--model`          | Pair potential                                    | Range | Reference |
+|--------------------|---------------------------------------------------|-------|-----------|
+| `calvados3`        | Ashbaugh–Hatch, mixed from per-residue σ, ε and λ | 20 Å  | [Cao et al. 2024](https://doi.org/10.1002/pro.5172) |
+| `kimhummer`, `kh`  | Kim–Hummer, one ε per residue pair                | 30 Å  | [Kim & Hummer 2008](https://doi.org/10.1016/j.jmb.2007.11.063) |
+| `pasquier`         | Lennard-Jones with two well depths                | 30 Å  | [Pasquier et al. 2023](https://doi.org/10.1016/j.jcis.2022.08.054) |
+| `none`             | none; atom types only                             |       |           |
+
+Every pair potential is shifted to zero at its range. The original Kim–Hummer
+and Pasquier models are untruncated, so results can differ from theirs.
+`--scale-hydrophobic` scales the interactions between hydrophobic residues
+(ALA, ILE, LEU, MET, PHE, PRO, TRP, TYR and VAL): `lambda:1.2` multiplies λ
+(`calvados3` only), and `epsilon:0.8` multiplies ε.
+
+The topology holds no electrostatics. Include it in an input that supplies
+them; the two `!Nonbonded` terms merge:
+
+```yaml
+include: [topology.yaml]
+molecules:
+  - name: protein
+    degrees_of_freedom: Rigid
+    from_structure: 2CDS.xyz
+system:
+  energy:
+    - !Nonbonded
+      default:
+        - !Coulomb {cutoff: 1000}
+```
+
+Pairs with explicit potentials keep the Coulomb term whenever one of the beads
+is charged.
+
 ### Degrees of Freedom
 
 | Value              | Description                                          |

@@ -226,6 +226,15 @@ mod tests {
         assemble_system(&[beads], ff.as_deref(), 0.05).unwrap()
     }
 
+    /// cgkitten 0.7's YAML for a case, frozen when cgkitten stopped writing it.
+    fn frozen_yaml(model: &str, scaling: &str, virtual_sites: bool) -> String {
+        let name = format!("{model}_{}_{virtual_sites}.yaml", scaling.replace(':', "-"));
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/files/coarse_grained")
+            .join(name);
+        std::fs::read_to_string(path).unwrap()
+    }
+
     // Invariant I6: the typed route gives the atom kinds and pair energies that parsing
     // cgkitten's YAML gives, up to that YAML's printed precision.
     #[test]
@@ -234,8 +243,9 @@ mod tests {
             let case = format!("{model} {scaling} {virtual_sites}");
             let cg = system(model, scaling, virtual_sites);
             let typed = CoarseGrained::try_from(&cg.model).unwrap();
+            let frozen = frozen_yaml(model, scaling, virtual_sites);
 
-            let mut parsed = Topology::from_str_partial(&cg.topology).unwrap();
+            let mut parsed = Topology::from_str_partial(&frozen).unwrap();
             parsed.finalize_atoms().unwrap();
             let kinds = typed.topology().atomkinds();
             assert_eq!(kinds.len(), parsed.atomkinds().len(), "{case}");
@@ -261,7 +271,7 @@ mod tests {
             // As duello does: mixing needs ε on kinds the force field doesn't know.
             crate::topology::set_missing_epsilon(parsed.atomkinds_mut(), 2.479);
             let typed = typed.nonbonded(&parsed).unwrap();
-            let yaml = NonbondedMatrix::from_str(&cg.topology, &parsed, None).unwrap();
+            let yaml = NonbondedMatrix::from_str(&frozen, &parsed, None).unwrap();
             let (typed, yaml) = (typed.get_potentials(), yaml.get_potentials());
             let n = kinds.len();
             for i in 0..n {
@@ -386,12 +396,6 @@ mod tests {
                 Some(default),
                 (0..kinds.len()).map(|i| ((i, i), kh.clone())).collect(),
             )
-        }
-        fn nonbonded_yaml(&self, _: &[(&str, f64, forcefield::BeadParams)]) -> String {
-            String::new()
-        }
-        fn range(&self) -> f64 {
-            20.0
         }
     }
 

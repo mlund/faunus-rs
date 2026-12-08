@@ -1002,6 +1002,18 @@ checksum = "18758054972164c3264f7c8386f5fc6da6114cb46b619fd365d4e3b2dc3ae487"
 [[package]]
 name = "cgkitten"
 version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8b4d9ca718440257dc27a9f6027ea9b47116f648dec02cc1281d95bf55b745b"
+dependencies = [
+ "interatomic",
+ "kdtree",
+ "log",
+ "rand 0.8.6",
+]
+
+[[package]]
+name = "cgkitten"
+version = "0.8.0"
 dependencies = [
  "clap",
  "env_logger 0.11.11",
@@ -1139,7 +1151,7 @@ checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
  "serde",
  "termcolor",
- "unicode-width 0.1.14",
+ "unicode-width 0.2.2",
 ]
 
 [[package]]
@@ -1176,7 +1188,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2453,7 +2465,7 @@ dependencies = [
  "approx",
  "average 0.16.0",
  "bytemuck",
- "cgkitten",
+ "cgkitten 0.7.0",
  "clap",
  "faunus",
  "flate2",
@@ -2497,7 +2509,7 @@ version = "0.11.0"
 dependencies = [
  "anyhow",
  "bytemuck",
- "cgkitten",
+ "cgkitten 0.7.0",
  "console_error_panic_hook",
  "console_log",
  "duello",
@@ -2963,7 +2975,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3108,7 +3120,7 @@ dependencies = [
  "approx",
  "average 0.13.1",
  "bytemuck",
- "cgkitten",
+ "cgkitten 0.8.0",
  "clap",
  "criterion",
  "cubecl",
@@ -4401,7 +4413,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6995,7 +7007,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -7008,7 +7020,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7655,7 +7667,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9240,7 +9252,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
