@@ -1058,6 +1058,84 @@ use <code>k: 80.33</code> and <code>req: 3.8</code> together with the <code>calv
 <span class="w">      </span><span class="nt">N</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 <span class="w">      </span><span class="nt">insert</span><span class="p">:</span><span class="w"> </span><span class="kt">!RandomWalk</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">bond_length</span><span class="p">:</span><span class="w"> </span><span class="nv">3.8</span><span class="p p-Indicator">}</span>
 </code></pre></div>
+<h3 id="coarse-grained-proteins">Coarse-Grained Proteins<a class="headerlink" href="#coarse-grained-proteins" title="Permanent link">&para;</a></h3>
+<p><code>faunus coarse-grain</code> turns a protein structure into atom types, pair potentials
+and bead positions for a coarse-grained model:</p>
+<div class="highlight"><pre><span></span><code>faunus<span class="w"> </span>coarse-grain<span class="w"> </span>2CDS.cif<span class="w"> </span>--model<span class="w"> </span>calvados3<span class="w"> </span>--ph<span class="w"> </span><span class="m">7</span>.0
+</code></pre></div>
+<p>Each residue becomes a bead at its centre of mass, and the termini get beads of
+their own. With the default <code>--cg multi</code>, every titratable residue also gets a
+bead at its charge centre; <code>--cg single</code> keeps one bead per residue. Charges come
+from Monte Carlo titration at the given pH, temperature and ionic strength
+(<code>--ph</code>, <code>--temperature</code>, <code>--ionic-strength</code>); <code>--mc 0</code> uses
+Henderson–Hasselbalch instead, and <code>--pka HIS=6.0</code> overrides a pKa.
+Titratable beads of one residue type with nearly equal charges share an atom type
+and their mean charge; <code>--merge-tol</code> (default 0.02 e) is the largest gap between
+neighbouring charges in such a group.</p>
+<p>The command writes two files:</p>
+<ul>
+<li><code>topology.yaml</code> (<code>--top</code>): atom types with charge, mass and force-field
+  parameters, plus a <code>!Nonbonded</code> term with the pair potentials. The first line
+  records the command.</li>
+<li><code>2CDS.xyz</code> (<code>--xyz</code>): bead positions, by default in the current directory.</li>
+</ul>
+<p><code>--model</code> selects the force field:</p>
+<table>
+<thead>
+<tr>
+<th><code>--model</code></th>
+<th>Pair potential</th>
+<th>Range</th>
+<th>Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>calvados3</code></td>
+<td>Ashbaugh–Hatch, mixed from per-residue σ, ε and λ</td>
+<td>20 Å</td>
+<td><a href="https://doi.org/10.1002/pro.5172">Cao et al. 2024</a></td>
+</tr>
+<tr>
+<td><code>kimhummer</code>, <code>kh</code></td>
+<td>Kim–Hummer, one ε per residue pair</td>
+<td>30 Å</td>
+<td><a href="https://doi.org/10.1016/j.jmb.2007.11.063">Kim &amp; Hummer 2008</a></td>
+</tr>
+<tr>
+<td><code>pasquier</code></td>
+<td>Lennard-Jones with two well depths</td>
+<td>30 Å</td>
+<td><a href="https://doi.org/10.1016/j.jcis.2022.08.054">Pasquier et al. 2023</a></td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>none; atom types only</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Every pair potential is shifted to zero at its range. The original Kim–Hummer
+and Pasquier models are untruncated, so results can differ from theirs.
+<code>--scale-hydrophobic</code> scales the interactions between hydrophobic residues
+(ALA, ILE, LEU, MET, PHE, PRO, TRP, TYR and VAL): <code>lambda:1.2</code> multiplies λ
+(<code>calvados3</code> only), and <code>epsilon:0.8</code> multiplies ε.</p>
+<p>The topology holds no electrostatics. Include it in an input that supplies
+them; the two <code>!Nonbonded</code> terms merge:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">topology.yaml</span><span class="p p-Indicator">]</span>
+<span class="nt">molecules</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">protein</span>
+<span class="w">    </span><span class="nt">degrees_of_freedom</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Rigid</span>
+<span class="w">    </span><span class="nt">from_structure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2CDS.xyz</span>
+<span class="nt">system</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">energy</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="kt">!Nonbonded</span>
+<span class="w">      </span><span class="nt">default</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="kt">!Coulomb</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cutoff</span><span class="p">:</span><span class="w"> </span><span class="nv">1000</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>Pairs with explicit potentials keep the Coulomb term whenever one of the beads
+is charged.</p>
 <h3 id="degrees-of-freedom">Degrees of Freedom<a class="headerlink" href="#degrees-of-freedom" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
