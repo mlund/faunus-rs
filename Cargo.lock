@@ -1001,18 +1001,6 @@ checksum = "18758054972164c3264f7c8386f5fc6da6114cb46b619fd365d4e3b2dc3ae487"
 
 [[package]]
 name = "cgkitten"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8b4d9ca718440257dc27a9f6027ea9b47116f648dec02cc1281d95bf55b745b"
-dependencies = [
- "interatomic",
- "kdtree",
- "log",
- "rand 0.8.6",
-]
-
-[[package]]
-name = "cgkitten"
 version = "0.8.0"
 dependencies = [
  "clap",
@@ -2465,7 +2453,7 @@ dependencies = [
  "approx",
  "average 0.16.0",
  "bytemuck",
- "cgkitten 0.7.0",
+ "cgkitten",
  "clap",
  "faunus",
  "flate2",
@@ -2509,7 +2497,7 @@ version = "0.11.0"
 dependencies = [
  "anyhow",
  "bytemuck",
- "cgkitten 0.7.0",
+ "cgkitten",
  "console_error_panic_hook",
  "console_log",
  "duello",
@@ -3120,7 +3108,7 @@ dependencies = [
  "approx",
  "average 0.13.1",
  "bytemuck",
- "cgkitten 0.8.0",
+ "cgkitten",
  "clap",
  "criterion",
  "cubecl",
