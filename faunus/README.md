@@ -26,6 +26,7 @@ cargo install --git https://github.com/mlund/faunus-rs faunus --features gpu
 
 ~~~ bash
 faunus run --input input.yaml
+faunus coarse-grain protein.cif  # coarse-grained topology and coordinates
 ~~~
 
 See `examples/` for simulation setups and the [documentation](https://mlund.github.io/faunus-rs/) for details.

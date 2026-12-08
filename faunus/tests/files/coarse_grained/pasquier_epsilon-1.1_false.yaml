@@ -1,0 +1,108 @@
+# model: single
+atoms:
+  - {charge: 0.0000, mass: 71.07, name: ALA, σ: 5}
+  - {charge: 0.0000, mass: 113.16, name: LEU, σ: 6.2}
+  - {charge: 0.0000, mass: 147.18, name: PHE, σ: 6.4}
+  - {charge: 0.0000, mass: 57.00, name: UNK}
+  - {charge: 2.0000, mass: 59.00, name: ZN, σ: 2}
+  - {charge: 0.6200, mass: 50.00, name: ALA1, σ: 2}
+  - {charge: -0.9300, mass: 129.11, name: GLU, σ: 5.9}
+  - {charge: -0.8800, mass: 58.00, name: GLY, σ: 2}
+  - {charge: 0.9700, mass: 128.17, name: LYS, σ: 6.4}
+  - {charge: -0.1200, mass: 163.18, name: TYR, σ: 6.5}
+
+system:
+  energy:
+    - !Nonbonded
+      replace:
+        [ALA, ALA]:
+          - !AshbaughHatch {sigma: 5, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [ALA, LEU]:
+          - !AshbaughHatch {sigma: 5.6, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [ALA, PHE]:
+          - !AshbaughHatch {sigma: 5.7, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [LEU, LEU]:
+          - !AshbaughHatch {sigma: 6.2, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [LEU, PHE]:
+          - !AshbaughHatch {sigma: 6.300000000000001, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [PHE, PHE]:
+          - !AshbaughHatch {sigma: 6.4, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+      append:
+        [ALA, ZN]:
+          - !AshbaughHatch {sigma: 3.5, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA, ALA1]:
+          - !AshbaughHatch {sigma: 3.5, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA, GLU]:
+          - !AshbaughHatch {sigma: 5.45, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA, GLY]:
+          - !AshbaughHatch {sigma: 3.5, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA, LYS]:
+          - !AshbaughHatch {sigma: 5.7, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA, TYR]:
+          - !AshbaughHatch {sigma: 5.75, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [LEU, ZN]:
+          - !AshbaughHatch {sigma: 4.1, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LEU, ALA1]:
+          - !AshbaughHatch {sigma: 4.1, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LEU, GLU]:
+          - !AshbaughHatch {sigma: 6.050000000000001, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LEU, GLY]:
+          - !AshbaughHatch {sigma: 4.1, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LEU, LYS]:
+          - !AshbaughHatch {sigma: 6.300000000000001, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LEU, TYR]:
+          - !AshbaughHatch {sigma: 6.35, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [PHE, ZN]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [PHE, ALA1]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [PHE, GLU]:
+          - !AshbaughHatch {sigma: 6.15, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [PHE, GLY]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [PHE, LYS]:
+          - !AshbaughHatch {sigma: 6.4, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [PHE, TYR]:
+          - !AshbaughHatch {sigma: 6.45, epsilon: 1.3225, lambda: 1.0, cutoff: 30}
+        [ZN, ZN]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ZN, ALA1]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ZN, GLU]:
+          - !AshbaughHatch {sigma: 3.95, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ZN, GLY]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ZN, LYS]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ZN, TYR]:
+          - !AshbaughHatch {sigma: 4.25, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA1, ALA1]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA1, GLU]:
+          - !AshbaughHatch {sigma: 3.95, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA1, GLY]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA1, LYS]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [ALA1, TYR]:
+          - !AshbaughHatch {sigma: 4.25, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLU, GLU]:
+          - !AshbaughHatch {sigma: 5.9, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLU, GLY]:
+          - !AshbaughHatch {sigma: 3.95, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLU, LYS]:
+          - !AshbaughHatch {sigma: 6.15, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLU, TYR]:
+          - !AshbaughHatch {sigma: 6.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLY, GLY]:
+          - !AshbaughHatch {sigma: 2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLY, LYS]:
+          - !AshbaughHatch {sigma: 4.2, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [GLY, TYR]:
+          - !AshbaughHatch {sigma: 4.25, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LYS, LYS]:
+          - !AshbaughHatch {sigma: 6.4, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [LYS, TYR]:
+          - !AshbaughHatch {sigma: 6.45, epsilon: 0.0124, lambda: 1.0, cutoff: 30}
+        [TYR, TYR]:
+          - !AshbaughHatch {sigma: 6.5, epsilon: 1.3225, lambda: 1.0, cutoff: 30}

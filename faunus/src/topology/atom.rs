@@ -39,29 +39,31 @@ pub struct AtomKind {
     #[serde(default)]
     charge: f64,
     /// Atomic symbol if appropriate (He, C, O, Fe, etc.).
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(into, strip_option), default)]
     element: Option<String>,
     /// Lennard-Jones diameter, σٖᵢᵢ (angstrom).
-    #[serde(alias = "σ")]
+    #[serde(alias = "σ", skip_serializing_if = "Option::is_none")]
     #[builder(setter(strip_option), default)]
     sigma: Option<f64>,
     /// Lennard-Jones well depth, εᵢᵢ (kJ/mol).
-    #[serde(alias = "ε", alias = "eps")]
+    #[serde(alias = "ε", alias = "eps", skip_serializing_if = "Option::is_none")]
     #[builder(setter(strip_option), default)]
     epsilon: Option<f64>,
     /// Hydrophobicity information.
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(strip_option), default)]
     hydrophobicity: Option<Hydrophobicity>,
     /// Activity for implicit species in reaction ensemble (dimensionless).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[builder(setter(strip_option), default)]
     activity: Option<f64>,
     /// Reservoir counter atom — molecules using this become implicit reservoirs.
     /// Unlike `activity` (infinite bath at fixed μ), reservoirs have a finite, fluctuating count.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reservoir: bool,
     /// Map of custom properties.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     custom: std::collections::HashMap<String, Value>,
 }
 

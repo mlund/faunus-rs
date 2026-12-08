@@ -1,0 +1,152 @@
+# model: multi
+atoms:
+  - {charge: 0.0000, mass: 71.07, name: ALA, σ: 5}
+  - {charge: 0.0000, mass: 113.16, name: LEU, σ: 6.2}
+  - {charge: 0.0000, mass: 147.18, name: PHE, σ: 6.4}
+  - {charge: 0.0000, mass: 57.00, name: UNK}
+  - {charge: 2.0000, mass: 59.00, name: ZN, σ: 2}
+  - {charge: 0.0000, mass: 115.09, name: ASP, σ: 5.6}
+  - {charge: 0.6200, mass: 50.00, name: ALA1, σ: 2}
+  - {charge: -0.9700, mass: 61.00, name: ASP1, σ: 2} # virtual titratable site
+  - {charge: -0.9300, mass: 129.11, name: GLU, σ: 5.9}
+  - {charge: -0.8800, mass: 58.00, name: GLY, σ: 2}
+  - {charge: 0.9700, mass: 128.17, name: LYS, σ: 6.4}
+  - {charge: -0.1200, mass: 163.18, name: TYR, σ: 6.5}
+
+system:
+  energy:
+    - !Nonbonded
+      replace:
+        [ALA, ALA]:
+          - !KimHummer {sigma: 5, epsilon: -0.1606, cutoff: 30}
+        [ALA, LEU]:
+          - !KimHummer {sigma: 5.6, epsilon: -0.9423, cutoff: 30}
+        [ALA, PHE]:
+          - !KimHummer {sigma: 5.7, epsilon: -0.9066, cutoff: 30}
+        [ALA, ASP]:
+          - !KimHummer {sigma: 5.3, epsilon: 0.2261, cutoff: 30}
+        [LEU, LEU]:
+          - !KimHummer {sigma: 6.2, epsilon: -1.8204, cutoff: 30}
+        [LEU, PHE]:
+          - !KimHummer {sigma: 6.300000000000001, epsilon: -1.7883, cutoff: 30}
+        [LEU, ASP]:
+          - !KimHummer {sigma: 5.9, epsilon: -0.4482, cutoff: 30}
+        [PHE, PHE]:
+          - !KimHummer {sigma: 6.4, epsilon: -1.7811, cutoff: 30}
+        [PHE, ASP]:
+          - !KimHummer {sigma: 6, epsilon: -0.4799, cutoff: 30}
+        [ASP, ASP]:
+          - !KimHummer {sigma: 5.6, epsilon: 0.4204, cutoff: 30}
+      append:
+        [ALA, ZN]:
+          - !KimHummer {sigma: 3.5, epsilon: 0.1000, cutoff: 30}
+        [ALA, ALA1]:
+          - !KimHummer {sigma: 3.5, epsilon: 0.1000, cutoff: 30}
+        [ALA, ASP1]:
+          - !KimHummer {sigma: 3.5, epsilon: 0.1000, cutoff: 30}
+        [ALA, GLU]:
+          - !KimHummer {sigma: 5.45, epsilon: 0.3014, cutoff: 30}
+        [ALA, GLY]:
+          - !KimHummer {sigma: 3.5, epsilon: 0.1000, cutoff: 30}
+        [ALA, LYS]:
+          - !KimHummer {sigma: 5.7, epsilon: 0.3807, cutoff: 30}
+        [ALA, TYR]:
+          - !KimHummer {sigma: 5.75, epsilon: -0.3891, cutoff: 30}
+        [LEU, ZN]:
+          - !KimHummer {sigma: 4.1, epsilon: 0.1000, cutoff: 30}
+        [LEU, ALA1]:
+          - !KimHummer {sigma: 4.1, epsilon: 0.1000, cutoff: 30}
+        [LEU, ASP1]:
+          - !KimHummer {sigma: 4.1, epsilon: 0.1000, cutoff: 30}
+        [LEU, GLU]:
+          - !KimHummer {sigma: 6.050000000000001, epsilon: -0.5235, cutoff: 30}
+        [LEU, GLY]:
+          - !KimHummer {sigma: 4.1, epsilon: 0.1000, cutoff: 30}
+        [LEU, LYS]:
+          - !KimHummer {sigma: 6.300000000000001, epsilon: -0.4363, cutoff: 30}
+        [LEU, TYR]:
+          - !KimHummer {sigma: 6.35, epsilon: -1.2136, cutoff: 30}
+        [PHE, ZN]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [PHE, ALA1]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [PHE, ASP1]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [PHE, GLU]:
+          - !KimHummer {sigma: 6.15, epsilon: -0.5116, cutoff: 30}
+        [PHE, GLY]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [PHE, LYS]:
+          - !KimHummer {sigma: 6.4, epsilon: -0.4323, cutoff: 30}
+        [PHE, TYR]:
+          - !KimHummer {sigma: 6.45, epsilon: -1.2100, cutoff: 30}
+        [ZN, ZN]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ZN, ASP]:
+          - !KimHummer {sigma: 3.8, epsilon: 0.1000, cutoff: 30}
+        [ZN, ALA1]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ZN, ASP1]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ZN, GLU]:
+          - !KimHummer {sigma: 3.95, epsilon: 0.1000, cutoff: 30}
+        [ZN, GLY]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ZN, LYS]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [ZN, TYR]:
+          - !KimHummer {sigma: 4.25, epsilon: 0.1000, cutoff: 30}
+        [ASP, ALA1]:
+          - !KimHummer {sigma: 3.8, epsilon: 0.1000, cutoff: 30}
+        [ASP, ASP1]:
+          - !KimHummer {sigma: 3.8, epsilon: 0.1000, cutoff: 30}
+        [ASP, GLU]:
+          - !KimHummer {sigma: 5.75, epsilon: 0.4957, cutoff: 30}
+        [ASP, GLY]:
+          - !KimHummer {sigma: 3.8, epsilon: 0.1000, cutoff: 30}
+        [ASP, LYS]:
+          - !KimHummer {sigma: 6, epsilon: 0.2340, cutoff: 30}
+        [ASP, TYR]:
+          - !KimHummer {sigma: 6.05, epsilon: -0.1943, cutoff: 30}
+        [ALA1, ALA1]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ALA1, ASP1]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ALA1, GLU]:
+          - !KimHummer {sigma: 3.95, epsilon: 0.1000, cutoff: 30}
+        [ALA1, GLY]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ALA1, LYS]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [ALA1, TYR]:
+          - !KimHummer {sigma: 4.25, epsilon: 0.1000, cutoff: 30}
+        [ASP1, ASP1]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ASP1, GLU]:
+          - !KimHummer {sigma: 3.95, epsilon: 0.1000, cutoff: 30}
+        [ASP1, GLY]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [ASP1, LYS]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [ASP1, TYR]:
+          - !KimHummer {sigma: 4.25, epsilon: 0.1000, cutoff: 30}
+        [GLU, GLU]:
+          - !KimHummer {sigma: 5.9, epsilon: 0.5394, cutoff: 30}
+        [GLU, GLY]:
+          - !KimHummer {sigma: 3.95, epsilon: 0.1000, cutoff: 30}
+        [GLU, LYS]:
+          - !KimHummer {sigma: 6.15, epsilon: 0.1864, cutoff: 30}
+        [GLU, TYR]:
+          - !KimHummer {sigma: 6.2, epsilon: -0.2062, cutoff: 30}
+        [GLY, GLY]:
+          - !KimHummer {sigma: 2, epsilon: 0.1000, cutoff: 30}
+        [GLY, LYS]:
+          - !KimHummer {sigma: 4.2, epsilon: 0.1000, cutoff: 30}
+        [GLY, TYR]:
+          - !KimHummer {sigma: 4.25, epsilon: 0.1000, cutoff: 30}
+        [LYS, LYS]:
+          - !KimHummer {sigma: 6.4, epsilon: 0.8527, cutoff: 30}
+        [LYS, TYR]:
+          - !KimHummer {sigma: 6.45, epsilon: -0.1309, cutoff: 30}
+        [TYR, TYR]:
+          - !KimHummer {sigma: 6.5, epsilon: -0.6782, cutoff: 30}
