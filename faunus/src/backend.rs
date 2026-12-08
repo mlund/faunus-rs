@@ -334,7 +334,6 @@ impl Backend {
         structure_file: Option<&Path>,
         rng: &mut impl Rng,
     ) -> anyhow::Result<Self> {
-        hamiltonian_builder.validate(topology.atomkinds())?;
         let hamiltonian = Hamiltonian::new(&hamiltonian_builder, &topology, medium.clone())?;
 
         let mut backend = Self::from_raw_parts(

@@ -217,7 +217,6 @@ impl Hamiltonian {
         medium: Option<interatomic::coulomb::Medium>,
     ) -> anyhow::Result<Self> {
         let builder = HamiltonianBuilder::from_file(filename)?;
-        builder.validate(topology.atomkinds())?;
         Self::new(&builder, topology, medium)
     }
 
