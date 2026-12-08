@@ -531,10 +531,14 @@ impl Default for PairPotentialBuilder {
 
 impl PairPotentialBuilder {
     /// Merge pairs from an included file. Default lists are concatenated
-    /// (skip duplicate types); `replace`/`append` entries and the evaluation
-    /// settings (`spline`/`cutoff`/`bounding_spheres`) from the input take
-    /// precedence over includes.
-    fn merge_from(&mut self, other: Self, source: &Path) {
+    /// (skip duplicate types); a pair the input already lists, in either section,
+    /// and the evaluation settings (`spline`/`cutoff`/`bounding_spheres`) from the
+    /// input take precedence over includes.
+    ///
+    /// # Errors
+    /// If an included `append` pair would add its short-range term to a default
+    /// short-range term of another type, rather than replace it.
+    fn merge_from(&mut self, other: Self, source: &Path) -> anyhow::Result<()> {
         let ignored = |what: &str| {
             log::warn!(
                 "Nonbonded {what} from {} ignored: already defined",
@@ -553,21 +557,39 @@ impl PairPotentialBuilder {
                 self.default.push(interaction);
             }
         }
-        let merge = |section: &str, dst: &mut HashMap<_, _>, src: HashMap<_, _>| {
-            for (key, value) in src {
-                match dst.entry(key) {
-                    std::collections::hash_map::Entry::Occupied(entry) => {
-                        let UnorderedPair(a, b) = entry.key();
-                        ignored(&format!("`{section}` for [{a}, {b}]"));
-                    }
-                    std::collections::hash_map::Entry::Vacant(entry) => {
-                        entry.insert(value);
+        // Sorted, so a conflict is reported for the same pair on every run.
+        let mut pairs: Vec<_> = (other.replace.into_iter().map(|p| (true, p)))
+            .chain(other.append.into_iter().map(|p| (false, p)))
+            .collect();
+        pairs.sort_by(|(_, (x, _)), (_, (y, _))| {
+            x.clone()
+                .into_ordered_tuple()
+                .cmp(&y.clone().into_ordered_tuple())
+        });
+        for (is_replace, (key, interactions)) in pairs {
+            let UnorderedPair(a, b) = &key;
+            let section = if is_replace { "replace" } else { "append" };
+            if self.replace.contains_key(&key) || self.append.contains_key(&key) {
+                ignored(&format!("`{section}` for [{a}, {b}]"));
+                continue;
+            }
+            if !is_replace {
+                for interaction in interactions.iter().filter(|i| !i.is_coulomb()) {
+                    if let Some(other) = self.conflicting_default(interaction) {
+                        anyhow::bail!(
+                            "{}: `append` for [{a}, {b}] would add {} to the default {}; \
+                             give the input's default only Coulomb, or override the pair",
+                            source.display(),
+                            interaction.name(),
+                            other.name()
+                        );
                     }
                 }
+                self.append.insert(key, interactions);
+            } else {
+                self.replace.insert(key, interactions);
             }
-        };
-        merge("replace", &mut self.replace, other.replace);
-        merge("append", &mut self.append, other.append);
+        }
 
         // Adopt the include's evaluation settings only where the input left them
         // unset, so nonbonded config factored into an include is honoured rather
@@ -588,6 +610,16 @@ impl PairPotentialBuilder {
         {
             ignored("`cutoff` and `bounding_spheres`");
         }
+        Ok(())
+    }
+
+    /// A default short-range term that `append`ing `interaction` would add to rather
+    /// than replace: `append` overrides only defaults of its own type.
+    fn conflicting_default(&self, interaction: &PairInteraction) -> Option<&PairInteraction> {
+        let kind = std::mem::discriminant(interaction);
+        self.default
+            .iter()
+            .find(|d| !d.is_coulomb() && std::mem::discriminant(*d) != kind)
     }
 
     /// Short-range potential for `a`–`b`, in place of the default short-range term.
@@ -617,13 +649,7 @@ impl PairPotentialBuilder {
             self.replace.insert(key, vec![interaction]);
             return Ok(());
         }
-        // `append` overrides only defaults of its own type; another would add to it.
-        let kind = std::mem::discriminant(&interaction);
-        if let Some(other) = self
-            .default
-            .iter()
-            .find(|d| !d.is_coulomb() && std::mem::discriminant(*d) != kind)
-        {
+        if let Some(other) = self.conflicting_default(&interaction) {
             anyhow::bail!(
                 "charged pair [{a}, {b}]: {} can't replace the default {}",
                 interaction.name(),
@@ -1145,7 +1171,9 @@ impl HamiltonianBuilder {
                 included
                     .validate_uniqueness()
                     .map_err(|err| anyhow::anyhow!("in included file {}: {err}", file.display()))?;
-                builder.merge_include(included, &file);
+                builder
+                    .merge_include(included, &file)
+                    .map_err(|err| anyhow::anyhow!("in included file {}: {err}", file.display()))?;
             }
         }
         builder.validate_uniqueness()?;
@@ -1169,10 +1197,10 @@ impl HamiltonianBuilder {
     }
 
     /// Adds terms from an included file; unique terms already defined win.
-    fn merge_include(&mut self, included: Self, source: &Path) {
+    fn merge_include(&mut self, included: Self, source: &Path) -> anyhow::Result<()> {
         for term in included.terms {
             match (term, self.nonbonded_mut()) {
-                (EnergyTermBuilder::Nonbonded(nb), Some(own)) => own.merge_from(nb, source),
+                (EnergyTermBuilder::Nonbonded(nb), Some(own)) => own.merge_from(nb, source)?,
                 (term, _) => {
                     // Repeatable terms are independent, so they never clash.
                     let (name, repeatable) = term.kind();
@@ -1187,6 +1215,7 @@ impl HamiltonianBuilder {
                 }
             }
         }
+        Ok(())
     }
 
     /// Parse a Hamiltonian from a YAML string with `system.energy` or `energy` structure.
@@ -1741,7 +1770,7 @@ mod tests {
             ..Default::default()
         };
 
-        base.merge_from(other, Path::new("include.yaml"));
+        base.merge_from(other, Path::new("include.yaml")).unwrap();
 
         // existing key kept (input overrides include)
         assert_eq!(base.replace[&pair_aa], interaction1);
@@ -1770,7 +1799,7 @@ mod tests {
             ..Default::default()
         };
 
-        base.merge_from(other, Path::new("include.yaml"));
+        base.merge_from(other, Path::new("include.yaml")).unwrap();
 
         // Different variants are concatenated
         assert_eq!(base.default, vec![coulomb, lj]);
@@ -1792,7 +1821,7 @@ mod tests {
             ..Default::default()
         };
 
-        base.merge_from(other, Path::new("include.yaml"));
+        base.merge_from(other, Path::new("include.yaml")).unwrap();
 
         // Same variant from include is skipped
         assert_eq!(base.default, vec![kh1]);
@@ -1821,7 +1850,8 @@ mod tests {
                 ..Default::default()
             },
             Path::new("include.yaml"),
-        );
+        )
+        .unwrap();
         assert_eq!(base.spline().map(|s| s.cutoff), Some(12.0));
         assert_eq!(base.cutoff(), Some(30.0));
         assert!(!base.bounding_spheres());
@@ -1838,7 +1868,8 @@ mod tests {
                 ..Default::default()
             },
             Path::new("include.yaml"),
-        );
+        )
+        .unwrap();
         assert_eq!(base.cutoff(), Some(50.0));
         assert!(base.bounding_spheres());
     }

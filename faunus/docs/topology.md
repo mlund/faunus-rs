@@ -217,7 +217,10 @@ system:
 ```
 
 Pairs with explicit potentials keep the Coulomb term whenever one of the beads
-is charged.
+is charged. The input's `default` should therefore hold only Coulomb: a
+short-range default of another type would add to those charged pairs, and
+Faunus stops with an error instead. Pairs that the input lists under `replace`
+or `append` take precedence over those in the included file.
 
 ### Degrees of Freedom
 

@@ -21,7 +21,7 @@ use cgkitten::forcefield::HydrophobicScaling;
 use cgkitten::residue::{PkaOverride, PkaOverrides};
 use cgkitten::{ChargeCalc, Policy};
 use std::io::BufReader;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, clap::Args)]
 pub(super) struct CoarseGrainArgs {
@@ -77,7 +77,7 @@ impl CoarseGrainArgs {
             PathBuf::from(stem).with_extension("xyz")
         });
         anyhow::ensure!(
-            self.top != xyz,
+            resolved(&self.top) != resolved(&xyz),
             "--top and --xyz both name '{}'",
             xyz.display()
         );
@@ -118,5 +118,21 @@ impl CoarseGrainArgs {
         );
         let topology = CoarseGrained::try_from(&output.model)?.to_yaml()?;
         Ok([format!("# {header}\n{topology}"), output.xyz])
+    }
+}
+
+/// `path` with links and `..` resolved as far as it exists, so different spellings
+/// of one file compare equal.
+fn resolved(path: &Path) -> PathBuf {
+    if let Ok(file) = std::fs::canonicalize(path) {
+        return file;
+    }
+    let dir = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    match (std::fs::canonicalize(dir), path.file_name()) {
+        (Ok(dir), Some(name)) => dir.join(name),
+        _ => path.to_path_buf(),
     }
 }
