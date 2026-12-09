@@ -50,6 +50,28 @@ fn coordinates_name_kinds_of_the_topology() {
     }
 }
 
+/// `--top` and `--xyz` spelled differently but naming one file are refused like
+/// identical spellings, or the coordinates would overwrite the topology.
+#[test]
+fn aliased_top_and_xyz_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("sub")).unwrap();
+    let status = Command::new(FAUNUS)
+        .args(["coarse-grain", STRUCTURE, "--mc", "0", "--model", "kh"])
+        .arg("--top")
+        .arg(dir.path().join("out.yaml"))
+        .arg("--xyz")
+        .arg(dir.path().join("sub/../out.yaml"))
+        .status()
+        .unwrap();
+    let written = std::fs::read_to_string(dir.path().join("out.yaml")).unwrap_or_default();
+    assert!(
+        !status.success() || written.contains("atoms:"),
+        "topology lost: file now holds\n{}",
+        written.lines().take(2).collect::<Vec<_>>().join("\n")
+    );
+}
+
 /// `--check` builds everything but writes nothing.
 #[test]
 fn check_writes_nothing() {

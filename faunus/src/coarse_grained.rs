@@ -127,7 +127,7 @@ impl CoarseGrained {
     /// are sorted so output is reproducible.
     ///
     /// For `include:` into an input whose default holds only Coulomb: charged pairs
-    /// keep every default interaction of a type other than their own.
+    /// keep the default, so a short-range default of another type is a merge error.
     ///
     /// # Errors
     /// If serialization fails.
@@ -309,6 +309,11 @@ mod tests {
                 CoarseGrained::try_from(&system(model, scaling, virtual_sites).model).unwrap();
             let yaml = typed.to_yaml().unwrap();
             let parsed = Topology::from_str_partial(&yaml).unwrap();
+            assert_eq!(
+                typed.topology().atomkinds().len(),
+                parsed.atomkinds().len(),
+                "{case}"
+            );
             for (t, y) in typed.topology().atomkinds().iter().zip(parsed.atomkinds()) {
                 assert_eq!(
                     (t.name(), t.charge(), t.mass(), t.sigma(), t.epsilon()),
@@ -364,6 +369,58 @@ mod tests {
         partial.finalize_atoms().unwrap();
         let err = typed.nonbonded(&partial).unwrap_err().to_string();
         assert!(err.contains("does not exist"), "{err}");
+    }
+
+    /// Writes the generated topology beside an input that includes it.
+    fn include_into(typed: &CoarseGrained, input: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("topology.yaml"), typed.to_yaml().unwrap()).unwrap();
+        let path = dir.path().join("input.yaml");
+        std::fs::write(&path, input).unwrap();
+        (dir, path)
+    }
+
+    // I8 at include time: charged pairs `append`, so an input default with a
+    // short-range term besides Coulomb would add to theirs while neutral pairs drop
+    // it. Including such a topology is an error, not two kinds of pair.
+    #[test]
+    fn including_into_a_short_range_default_is_rejected() {
+        let typed = CoarseGrained::try_from(&system("kh", "none", false).model).unwrap();
+        let (_dir, path) = include_into(
+            &typed,
+            "include: [topology.yaml]\nsystem:\n  energy:\n    - !Nonbonded\n        \
+             default:\n          - !Coulomb {cutoff: 1000}\n          \
+             - !HardSphere {mixing: arithmetic}\n",
+        );
+        let err = HamiltonianBuilder::from_file(&path)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("would add KimHummer to the default HardSphere"),
+            "{err}"
+        );
+    }
+
+    // The input's own `replace` for a pair the include `append`s wins rather than
+    // clashing, so a charged pair can still be retuned in the input.
+    #[test]
+    fn input_replace_wins_over_included_charged_append() {
+        let typed = CoarseGrained::try_from(&system("kh", "none", false).model).unwrap();
+        let (_dir, path) = include_into(
+            &typed,
+            "include: [topology.yaml]\nsystem:\n  energy:\n    - !Nonbonded\n        \
+             default:\n          - !Coulomb {cutoff: 1000}\n        \
+             replace:\n          [LYS, GLU]:\n            \
+             - !KimHummer {sigma: 6.0, epsilon: -0.1, cutoff: 30.0}\n",
+        );
+        let mut topology = Topology::from_file_partial(&path).unwrap();
+        topology.finalize_atoms().unwrap();
+        let medium = interatomic::coulomb::Medium::salt_water(
+            298.15,
+            interatomic::coulomb::Salt::SodiumChloride,
+            0.1,
+        );
+        NonbondedMatrix::from_file(&path, &topology, Some(medium)).unwrap();
     }
 
     /// A force field whose pair rules can't be merged: KH overrides on an AH default.
