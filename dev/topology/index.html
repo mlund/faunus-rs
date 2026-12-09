@@ -1135,7 +1135,10 @@ them; the two <code>!Nonbonded</code> terms merge:</p>
 <span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="kt">!Coulomb</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cutoff</span><span class="p">:</span><span class="w"> </span><span class="nv">1000</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>Pairs with explicit potentials keep the Coulomb term whenever one of the beads
-is charged.</p>
+is charged. The input's <code>default</code> should therefore hold only Coulomb: a
+short-range default of another type would add to those charged pairs, and
+Faunus stops with an error instead. Pairs that the input lists under <code>replace</code>
+or <code>append</code> take precedence over those in the included file.</p>
 <h3 id="degrees-of-freedom">Degrees of Freedom<a class="headerlink" href="#degrees-of-freedom" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
